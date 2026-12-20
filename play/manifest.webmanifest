@@ -1,0 +1,16 @@
+{
+  "name": "Realms of Old",
+  "short_name": "Realms of Old",
+  "description": "A retro real-time strategy game. Lead your tribe through six ages, from the Stone Age to the Renaissance.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#100904",
+  "theme_color": "#2b1b10",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
