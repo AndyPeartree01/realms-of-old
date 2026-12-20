@@ -291,7 +291,10 @@ function vnoise(sd,sc){const g=(i,j)=>{let h=(i*374761393+j*668265263+sd*9824516
   v+=a*((g(i,j)*(1-s)+g(i+1,j)*s)*(1-q)+(g(i,j+1)*(1-s)+g(i+1,j+1)*s)*q);a*=.38;f*=2.4}out[y*N+x]=Math.min(1,v/1)}return out}
 const mixC=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 function buildTerr(){const S=N*T;let sd=N*31+mapT*7;for(let k=0;k<N*N;k+=3)sd=(sd*33+wt[k])|0;
- gnd=mkCv(S,S);const g=gnd.getContext('2d'),nz=vnoise(sd,7),dz=vnoise(sd+5,4);
+ // Let go of the last map's two big images first, so a new game never holds four at once
+ if(gnd){gnd.width=gnd.height=0;gnd=null}if(terr){terr.width=terr.height=0;terr=null;tctx=null}
+ // The plain ground is drawn in ordinary memory, not on the graphics chip: it is only a source for repairs, and building it there is lighter on phones
+ gnd=mkCv(S,S);const g=gnd.getContext('2d',{willReadFrequently:true}),nz=vnoise(sd,7),dz=vnoise(sd+5,4);
  const L=mkCv(N,N),lc=L.getContext('2d'),im=lc.createImageData(N,N),G1=[62,116,42],G2=[84,143,56],G3=[108,158,64],DRY=[138,150,74];
  const dist=new Uint8Array(N*N).fill(9),q=[];for(let k=0;k<N*N;k++)if(!wt[k]){dist[k]=0;q.push(k)}
  for(let qi=0;qi<q.length;qi++){const k=q[qi],x=k%N,y=k/N|0;if(dist[k]>=4)continue;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(inb(X,Y)&&dist[idx(X,Y)]>dist[k]+1){dist[idx(X,Y)]=dist[k]+1;q.push(idx(X,Y))}}}
@@ -303,9 +306,11 @@ function buildTerr(){const S=N*T;let sd=N*31+mapT*7;for(let k=0;k<N*N;k+=3)sd=(s
   if(h%19==0){const fc=['#f3b6c8','#f2d84b','#c98ad8','#e8705a'][(h>>6)&3];for(let i=0;i<5;i++){const a=4+(h>>(i*3+8))%22,b=4+(h>>(i*3+11))%22;g.fillStyle='#2f6a26';g.fillRect(px+a,py+b+2,1,2);g.fillStyle=fc;g.fillRect(px+a-1,py+b,3,2)}}
   else if(h%29==3){g.fillStyle='rgba(60,60,60,.35)';for(let i=0;i<3;i++){const a=5+(h>>(i*4+5))%20,b=5+(h>>(i*4+7))%20;g.beginPath();g.ellipse(px+a,py+b+1,2.5,1.6,0,0,7);g.fill()}g.fillStyle='#a9a69c';for(let i=0;i<3;i++){const a=5+(h>>(i*4+5))%20,b=5+(h>>(i*4+7))%20;g.beginPath();g.ellipse(px+a,py+b,2.3,1.5,0,0,7);g.fill()}}
   else if(h%41==7){g.fillStyle='rgba(122,92,52,.22)';g.beginPath();g.ellipse(px+16,py+16,13,8,(h%10)/5,0,7);g.fill()}}
- const ep=new Path2D(),wp=new Path2D();let anyW=0;
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!wt[idx(x,y)])continue;anyW=1;const px=x*T,py=y*T;wp.rect(px,py,T,T);const Ld=(dx,dy)=>inb(x+dx,y+dy)&&!wt[idx(x+dx,y+dy)];
-  if(Ld(0,-1)){ep.moveTo(px,py);ep.lineTo(px+T,py)}if(Ld(0,1)){ep.moveTo(px,py+T);ep.lineTo(px+T,py+T)}if(Ld(-1,0)){ep.moveTo(px,py);ep.lineTo(px,py+T)}if(Ld(1,0)){ep.moveTo(px+T,py);ep.lineTo(px+T,py+T)}}
+ const ep=new Path2D(),wp=new Path2D();let anyW=0;const Ld=(x,y)=>inb(x,y)&&!wt[idx(x,y)];
+ // Water and shore paths as long runs, not one piece per tile: far lighter for the phone's GPU on water-heavy maps
+ for(let y=0;y<N;y++){let s=-1;for(let x=0;x<=N;x++){const w=x<N&&wt[idx(x,y)];if(w&&s<0)s=x;if(!w&&s>=0){wp.rect(s*T,y*T,(x-s)*T,T);anyW=1;s=-1}}}
+ for(const d of[-1,1])for(let y=0;y<N;y++){const ey=(d<0?y:y+1)*T;let s=-1;for(let x=0;x<=N;x++){const e=x<N&&wt[idx(x,y)]&&Ld(x,y+d);if(e&&s<0)s=x;if(!e&&s>=0){ep.moveTo(s*T,ey);ep.lineTo(x*T,ey);s=-1}}}
+ for(const d of[-1,1])for(let x=0;x<N;x++){const ex=(d<0?x:x+1)*T;let s=-1;for(let y=0;y<=N;y++){const e=y<N&&wt[idx(x,y)]&&Ld(x+d,y);if(e&&s<0)s=y;if(!e&&s>=0){ep.moveTo(ex,s*T);ep.lineTo(ex,y*T);s=-1}}}
  if(anyW){const Wv=mkCv(N,N),wc=Wv.getContext('2d'),wi=wc.createImageData(N,N);for(let k=0;k<N*N;k++){const c=wt[k]==2?FD:WC[Math.min(4,dist[k])];wi.data.set([c[0],c[1],c[2],255],k*4)}wc.putImageData(wi,0,0);
   g.lineCap='round';g.lineJoin='round';g.strokeStyle='#9c8656';g.lineWidth=17;g.stroke(ep);g.strokeStyle='#d2bb82';g.lineWidth=12;g.stroke(ep);
   g.save();g.clip(wp);g.drawImage(Wv,0,0,S,S);
@@ -398,7 +403,7 @@ function drawRock(c,x,y){const h=th(x,y),px=x*T,py=y*T,R=(i,j)=>inb(x+i,y+j)&&re
 function reachMap(sx,sy){const R=new Uint8Array(N*N),q=[idx(sx|0,sy|0)];R[q[0]]=1;for(let i=0;i<q.length;i++){const k=q[i],x=k%N,y=k/N|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(!inb(X,Y))continue;const j=idx(X,Y);if(!R[j]&&!blk[j]){R[j]=1;q.push(j)}}}return R}
 function connectMap(sx,sy){for(let it=0;it<80;it++){const R=reachMap(sx,sy),D=new Int32Array(N*N).fill(1e9),P=new Int32Array(N*N).fill(-1),B=[[]];
   for(let k=0;k<N*N;k++)if(R[k]){D[k]=0;B[0].push(k)}let hit=-1;
-  for(let d=0;d<B.length&&hit<0;d++){const L=B[d];for(let i=0;i<L.length&&hit<0;i++){const k=L[i];if(D[k]!=d)continue;const x=k%N,y=k/N|0;
+  for(let d=0;d<B.length&&hit<0;d++){const L=B[d];if(!L)continue;for(let i=0;i<L.length&&hit<0;i++){const k=L[i];if(D[k]!=d)continue;const x=k%N,y=k/N|0;
    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(!inb(X,Y))continue;const j=idx(X,Y);if(wt[j]==1)continue;const r=res[j],cst=blk[j]?(r&&(r.k=='rock'||r.k=='wood')?1:4):0,nd=d+cst;
     if(nd<D[j]){D[j]=nd;P[j]=k;(B[nd]=B[nd]||[]).push(j);if(!blk[j]&&!R[j]){hit=j;break}}}}}
   if(hit<0)return;for(let k=hit;k>=0&&!R[k];k=P[k])if(blk[k]&&res[k]){res[k]=null;blk[k]=0}}}
@@ -1177,7 +1182,7 @@ function load(){const S=saved();if(!S)return false;fit();
  groups=S.groups.map(g=>g.map(id=>byId.get(id)).filter(Boolean));while(groups.length<4)groups.push([]);
  buildTerr();projs=[];marks=[];fx=[];dec=[];lastFight=-99;sel=[];placing=null;selRes=null;boxMode=0;box=null;lastGrp='';lastCmd='';lastAlert=-99;amMode=0;$('qBox').classList.remove('on');
  z=S.z||1.1;cam=S.cam||{x:0,y:0};clampCam();paused=0;over=0;$('over').hidden=true;updVis();ui();drawMM();toast('Welcome back — '+AGES[ages[0]]);return true}
-const VER='1.9.2';
+const VER='1.9.3';
 /* ---------- cloud saves (Google sign-in + Firestore, app only) ---------- */
 const CP=()=>window.Capacitor&&window.Capacitor.Plugins||{},FA=()=>CP().FirebaseAuthentication,FF=()=>CP().FirebaseFirestore;
 let cUser=null,cPend=0,cLast=0,cBusy=0,cloudPending=null,cErr='';
@@ -1205,12 +1210,13 @@ function errLog(){try{return JSON.parse(localStorage.getItem('realms-errlog')||'
 function errAdd(msg){try{const L=errLog();L.unshift({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(msg).slice(0,300)});localStorage.setItem('realms-errlog',JSON.stringify(L.slice(0,8)))}catch(e){}}
 window.addEventListener('error',e=>errAdd((e.message||'error')+(e.filename?' @'+(e.lineno||'')+':'+(e.colno||''):'')));
 window.addEventListener('unhandledrejection',e=>errAdd('promise: '+((e.reason&&(e.reason.message||e.reason))||'')));
+{let b=null;try{b=localStorage.getItem('realms-boot');if(b)localStorage.removeItem('realms-boot')}catch(e){}if(b)setTimeout(()=>errAdd('A new game stopped while starting ('+b+')'),1000)}
 setTimeout(()=>{try{const c=window.RealmsNative&&window.RealmsNative.lastCrash&&window.RealmsNative.lastCrash();if(c){errAdd('App restarted after the game engine stopped ('+c+')');toast('The game ran out of memory and restarted. Tap Continue: your game was autosaved.')}}catch(e){}},1200);
 function aboutMenu(){const EL=errLog();menu('About',`<p>Realms of Old · version ${VER}</p>${EL.length?`<details style="text-align:left;font-size:16px;margin:6px 0"><summary style="color:var(--gold)">Problem log (${EL.length})</summary>${EL.map(x=>`<div style="margin:4px 0">${x.t} · v${x.v}<br>${x.m.replace(/</g,'&lt;')}</div>`).join('')}<button data-m="errclr" style="font-size:18px;margin-top:6px">Clear log</button></details>`:''}<p>A retro real-time strategy game. Made by André, built with Claude.</p><p style="font-size:17px;color:#d8c39a">Fonts: VT323 by Peter Hull and Cinzel by Natanael Gama, both under the SIL Open Font License 1.1. All art, sound and music are drawn and played by the game itself.</p><p style="font-size:17px;color:#d8c39a">Privacy: without signing in, the game collects no personal data. If you turn on cloud saves, your Google account ID, email address and saved game are stored in Google Firebase (London) so you can continue on another device.</p>`+(cUser?`<div class=row><button data-m="csout">Sign out</button><button data-m="cdel">Delete cloud data</button></div>`:''),'<button data-m="back">Back</button>')}
 let isTitle=0;
 const HELP='<ul><li>Tap a unit to select it; tap it again to grab every unit of that type on screen.</li><li>Then tap ground to move, a tree, gold rock or berry bush to gather, or an enemy to attack.</li><li>Advance through the Stone, Tool, Bronze and Iron Ages at your Town Centre to unlock new buildings and stronger units.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, swordsmen beat spearmen. Research upgrades at the Blacksmith, Storehouse, Archery Range and Town Centre.</li><li>From the Tool Age, quarry stone for walls, gates and towers. When a raid comes, ring the town bell at the Town Centre: villagers shelter inside and each one adds an arrow.</li><li>On Lakes and River maps, build a Dock on the shore for fishing boats (tap a fish shoal to catch it) and warships. Land soldiers cross rivers at the pale shallow fords.</li><li>Standard victory: destroy every rival Town Centre, build a Wonder (Iron Age) and keep it standing 8 minutes, or carry every relic to your Temples (Bronze Age) with soldiers and hold them 5 minutes. Relics also earn gold.</li><li>Press Box and drag to select several soldiers, then Make group. Tap G1–G4 to recall a group, twice to jump to it. Guard here keeps a squad at its post.</li><li>Drag to scroll, pinch to zoom, tap the minimap to jump.</li></ul>';
 function intro(){const S=saved(),m=S&&S.meta;setTimeout(()=>isTitle=1);
- menu('Realms of Old','<p>Lead your tribe from the Stone Age to the Iron Age — and defeat every rival Town Centre before they burn yours.</p>'+(m?`<p style="color:var(--gold)">Saved game: ${m.camp!=null?'Mission '+(m.camp+1)+': '+CAMP[m.camp].n+' · ':m.tut?'Tutorial · ':''}${AGES[m.age]} · ${fmt(m.time)} played · ${m.ver?AIL[m.diff].n+' · '+m.nOpp+' opponent'+(m.nOpp>1?'s':'')+(m.N?' · '+MSN[MSZ.indexOf(m.N)]+' '+MTN[m.mapT]:''):(m.diff?'Normal':'Relaxed')}</p>`:''),
+ menu('Realms of Old','<p>Lead your tribe through six ages, from the Stone Age to the Renaissance — and defeat every rival Town Centre before they burn yours.</p>'+(m?`<p style="color:var(--gold)">Saved game: ${m.camp!=null?'Mission '+(m.camp+1)+': '+CAMP[m.camp].n+' · ':m.tut?'Tutorial · ':''}${AGES[m.age]} · ${fmt(m.time)} played · ${m.ver?AIL[m.diff].n+' · '+m.nOpp+' opponent'+(m.nOpp>1?'s':'')+(m.N?' · '+MSN[MSZ.indexOf(m.N)]+' '+MTN[m.mapT]:''):(m.diff?'Normal':'Relaxed')}</p>`:''),
   (m?'<button data-m="cont">Continue</button>':'')+'<button data-m="new">New game</button><button data-m="camp">Campaign</button><button data-m="tut">Tutorial</button>',
   cloudHtml()+'<div class=row>'+(m?'<button data-m="exp">Share save</button>':'')+'<button data-m="imp">Load save file</button><button data-m="paste">Paste save code</button><button data-m="rec">Records</button><button data-m="about">About</button></div>'+(m?'<p style="font-size:17px;color:#d8c39a">Starting a new game replaces your saved one. Use Share save to move it to another device.</p>':'')+'<details style="text-align:left;margin-top:12px"><summary style="cursor:pointer;color:var(--gold)">How to play</summary>'+HELP+'</details>')}
 let setup={d:1,o:1,s:0,m:0,v:0,p:0};
@@ -1288,6 +1294,7 @@ immersive();
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();cloudUp();bCache=new Map();bBytes=0;uCache=new Map();fx=[]}else{immersive();if(cUser&&isTitle)cloudCheck()}});window.addEventListener('pagehide',save);
 function start(d,opp=1,sz=0,mt=0,keepMode){fit();if(!keepMode){mode=null;vmode=setup.v||0;vicStd=vmode==1?0:1}else vmode=0;goals={};popMax=mode?50:PMX[setup.p||0]||50;MKT={food:100,wood:100,stone:130};tut=null;relicT=null;$('tut').hidden=true;document.body.classList.remove('tutor');diff=d;nOpp=opp;N=MSZ[sz]||48;mapT=mt||0;mm.width=mm.height=N*2;seed=(Math.random()*2e9|0)||7;nid=1;ents=[];projs=[];marks=[];sel=[];placing=null;groups=[[],[],[],[]];selRes=null;boxMode=0;box=null;lastGrp='';$('qBox').classList.remove('on');time=0;wave=0;ages=[0,0,0,0];UT=ages.map(a=>mkUT(a));SP=SPn();ST=SP[0];HIST=[];amMode=0;paused=0;lastAlert=-99;$('qPause').textContent='II';
  wt=new Uint8Array(N*N);nb=new Uint8Array(N*N);stocks=[0,1,2,3].map(o=>({food:200+(o&&d==3?150:0),wood:200+(o&&d==3?100:0),gold:100,stone:50}));stock=stocks[0];tech=[0,0,0,0].map(()=>new Set());AIS=[null];gp=new Uint8Array(N*N);res=null;blk=new Uint8Array(N*N);
+ try{localStorage.setItem('realms-boot',(MSN[sz]||MSN[0])+' '+(MTN[mt]||MTN[0])+' map, '+opp+' opponent'+(opp>1?'s':''))}catch(e){}setTimeout(()=>{try{localStorage.removeItem('realms-boot')}catch(e){}},8000);
  gen();
  for(let o=0;o<=nOpp;o++){const f=CORN[o];mkB('tc',o,f[0]?N-9:6,f[1]?6:N-9,1);if(o){const cx=f[0]?N-7.5:7.5,cy=f[1]?7.5:N-7.5;AIS[o]={t:o*.3,cool:0,attacks:0,lastThreat:-99,home:[cx+(N/2-cx)*.2,cy+(N/2-cy)*.2]}}}
  for(const e of ents)if(e.k=='b'){for(let j=0;j<e.w;j++)for(let i=0;i<e.w;i++){const k=idx(e.x+i,e.y+j);if(res[k]){res[k]=null;drawTile(e.x+i,e.y+j)}blk[k]=1}}
