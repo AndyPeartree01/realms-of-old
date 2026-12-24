@@ -45,3 +45,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;border-ra
 #cnt{margin-left:auto;margin-right:40px;font-size:32px}.cn{background:#ffd23f;border-radius:20px;padding:4px 18px}
 .lobby .games{grid-template-columns:repeat(4,1fr);grid-gap:10px}.lobby .games button{font-size:20px;padding:8px 6px;line-height:1.1;min-height:62px}
 .num{font-size:200px}.ans{text-align:center;font-size:44px}.ans b{font:400 100px/1 "Lilita One",sans-serif;color:#ffd23f}
+.lobby .games{grid-template-columns:repeat(5,1fr)}.lobby .games button{font-size:19px}
+.ring{position:relative;width:1500px;height:620px}.ring h2{position:absolute;left:300px;right:300px;top:300px;transform:translateY(-50%);text-align:center;font-size:84px}
+.seat{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;opacity:.6;transition:opacity .2s}.seat b{font-size:24px;line-height:1.1}.seat.on{opacity:1}.seat.on b{color:#ffd23f}
+#spud{position:absolute;transition:left .25s,top .25s;animation:wob .7s infinite alternate ease-in-out}@keyframes wob{from{transform:rotate(-14deg)}to{transform:rotate(14deg) scale(1.08)}}
+.burnt .av{filter:brightness(.35) sepia(.4)}
+.hotb{background:#ff7a3d;color:#2b0a1a;width:100%}.hotb span{font:400 32px/1.1 "Lilita One",sans-serif;margin-bottom:14px}.hotb small{font-size:18px;margin-top:10px}.hotb.gone{opacity:.5}

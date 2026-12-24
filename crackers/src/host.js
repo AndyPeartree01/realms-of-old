@@ -1,5 +1,5 @@
-import {connect,rid} from './net.js';import {av,avName,AVN,pic,esc} from './art.js';import {CONTENT,GAMES,MIN,t,lang,setLang,langBar} from './lang.js';import {sfx,unlock} from './sound.js';import {NEAR,SPY} from './content2.js';import qrcode from 'qrcode-generator';
-const BG={menu:'#d81e4f',fibs:'#d8457f',snap:'#1c63c9',who:'#6a34b8',doodle:'#0d8a7f',near:'#b8480e',spy:'#3a2a5c',dash:'#3f8a2a'};
+import {connect,rid} from './net.js';import {av,avName,AVN,pic,esc,potato} from './art.js';import {CONTENT,GAMES,MIN,t,lang,setLang,langBar} from './lang.js';import {sfx,unlock} from './sound.js';import {NEAR,SPY} from './content2.js';import {HOT} from './content3.js';import qrcode from 'qrcode-generator';
+const BG={menu:'#d81e4f',fibs:'#d8457f',snap:'#1c63c9',who:'#6a34b8',doodle:'#0d8a7f',near:'#b8480e',spy:'#3a2a5c',hot:'#a3231c',dash:'#3f8a2a'};
 const $=s=>document.querySelector(s),now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -13,7 +13,7 @@ export async function host(code,root){
  const strip=()=>{const v=vip();$('#cnt').textContent=t('conn')(online().length);$('#strip').innerHTML=P.map(p=>`<div class="pl ${now()-p.seen<16000?'':'off'} ${ask&&ask.who.includes(p.id)&&p.id in ans?'done':''}">${av(p.av,74)}<div><b>${esc(p.name)}${p.id===v?'<i>'+t('captain')+'</i>':''}</b><span>${p.score}</span></div></div>`).join('')};
  const title=x=>{$('#gt').textContent=x;document.body.style.background=BG[game]||BG.menu};
  const scene=h=>{$('#sc').innerHTML=h};
- const push=()=>{if(!net)return;net.send({k:'s',sid,n:++n,phase,step,game,lang:lang(),on:online().length,vip:vip(),left:phase==='ask'?Math.max(0,end-now()):0,rej,done:ask?Object.keys(ans):[],ask,players:P.map(p=>({id:p.id,name:p.name,av:p.av,score:p.score}))})};
+ const push=()=>{if(!net)return;net.send({k:'s',sid,n:++n,phase,step,game,lang:lang(),on:online().length,vip:vip(),left:phase==='ask'&&!(ask&&ask.type==='hot')?Math.max(0,end-now()):0,rej,done:ask?Object.keys(ans):[],ask,players:P.map(p=>({id:p.id,name:p.name,av:p.av,score:p.score}))})};
  const keep=()=>save('ck_host',{code,players:P.map(({id,name,av,score})=>({id,name,av,score}))});
  const settle=()=>{const c=cur;cur=null;$('#clock').textContent='';c&&c.res()};
  const hold=()=>new Promise((res,no)=>{cur={res,no}});
@@ -21,7 +21,8 @@ export async function host(code,root){
  async function look(h,s){if(h!=null)scene(h);phase='look';step++;ask=null;end=now()+s*1000;strip();push();await hold()}
  setInterval(()=>{
   if(!cur)return;const l=end-now();
-  if(phase==='ask'){const c=Math.ceil(l/1000);$('#clock').textContent=Math.max(0,c);$('#clock').className=c<=5?'hot':'';if(c<=5&&c>0&&c!==lastTick){lastTick=c;sfx.tick()}
+  if(phase==='ask'&&ask.type==='hot'){$('#clock').textContent='';const h=P.find(p=>p.id===ask.holder);if(l<=0)settle();else if(!h||now()-h.seen>9000)toss()}
+  else if(phase==='ask'){const c=Math.ceil(l/1000);$('#clock').textContent=Math.max(0,c);$('#clock').className=c<=5?'hot':'';if(c<=5&&c>0&&c!==lastTick){lastTick=c;sfx.tick()}
    const need=ask.who.filter(id=>online().some(p=>p.id===id));if(l<=0||(ask.type!=='tap'&&need.length&&need.every(id=>id in ans)))settle()}
   else if(l<=0)settle()},200);
  setInterval(()=>{push();strip()},2500);
@@ -112,6 +113,25 @@ export async function host(code,root){
    const ok=O[g[imp]]===word;if(ok)add(imp,400);ok?sfx.yes():sfx.boo();
    await look(W+`<div class="row">${face(imp,260)}</div><p class="sub">${ok?t('stole'):t('notStole')} ${esc(t('wordWas')(word))}</p>`,8);
   }}
+ const ring={R:[],at:0};
+ function toss(){ // hand the potato to the next person who is still connected
+  const R=ring.R,i=R.indexOf(ask.holder);for(let k=1;k<=R.length;k++){const id=R[(i+k)%R.length],p=P.find(x=>x.id===id);if(id!==ask.holder&&p&&now()-p.seen<9000){ask.holder=id;break}}
+  ask.pass++;ring.at=now();sfx.hop();spud();push()}
+ const spot=i=>{const a=i/ring.R.length*2*Math.PI-Math.PI/2;return[750+Math.cos(a)*620,300+Math.sin(a)*215]};
+ function spud(){const e=$('#spud');if(!e)return;const[x,y]=spot(ring.R.indexOf(ask.holder));e.style.left=x+38+'px';e.style.top=y-62+'px';ring.R.forEach(i=>{const d=document.getElementById('h'+i);if(d)d.className='seat'+(i===ask.holder?' on':'')})}
+ async function hot(c){
+  await intro('hot');ring.R=shuf(online().map(p=>p.id));let first=ring.R[0];
+  for(const w of draw('hot',HOT,c)){
+   const cat=w[lang()==='pt'?1:0];ring.R=ring.R.filter(i=>online().some(p=>p.id===i)).concat(online().map(p=>p.id).filter(i=>!ring.R.includes(i)));if(ring.R.length<2)return;if(!ring.R.includes(first))first=ring.R[0];
+   await look(`<div class="intro"><div class="big">${esc(cat)}</div><p>${t('starts')(nm(first))}</p>${face(first,200)}</div>`,5);
+   scene(`<div class="ring"><h2>${esc(cat)}</h2>${ring.R.map((i,k)=>{const[x,y]=spot(k);return`<div class="seat" id="h${i}" style="left:${x}px;top:${y}px">${face(i,96)}<b>${nm(i)}</b></div>`}).join('')}<div id="spud">${potato(120)}</div></div>`);
+   const s=18+Math.random()*26,t0=now();ring.at=t0;let last=t0;
+   const run=doAsk({type:'hot',q:cat,holder:first,pass:0},s);spud();
+   const tm=setInterval(()=>{const f=Math.min(1,(now()-t0)/(s*1000));if(now()-last>750-560*f){last=now();sfx.tick()}const e=$('#spud');if(e)e.style.animationDuration=(.7-.55*f)+'s'},60);
+   const A=ask;try{await run}finally{clearInterval(tm)}
+   const out=A.holder;first=out;ring.R.forEach(i=>{if(i!==out)add(i,200)});sfx.bang();
+   await look(`<div class="intro"><div class="big">${t('bang')(nm(out))}</div><div class="burnt">${face(out,300)}</div><p>${t('safe')}</p></div>`,6);
+  }}
  async function dash(){
   await intro('dash');const goal=90,R=online();let fin=[];
   const lanes=()=>`<div class="track">${R.map(p=>`<div class="lane"><b>${esc(p.name)}</b><div class="run"><span id="r${p.id}">${av(p.av,Math.min(90,520/R.length))}</span></div></div>`).join('')}</div>`;
@@ -128,10 +148,10 @@ export async function host(code,root){
   $('#tv').classList.toggle('final',!!final);if(final){sfx.bells();await look(`<div class="intro"><div class="big">${t('winx')(R[0]?esc(R[0].name):'')}</div><div class="row votes">${R.slice(0,3).map((p,i)=>`<div>${av(p.av,300-i*70)}<b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('')}</div>${R.length>1?`<p class="sub">${t('wash')}${esc(R[R.length-1].name)}</p>`:''}</div>`,60)}
   else await look(`<div class="board">${R.slice(0,10).map(p=>`<div>${av(p.av,54)}<b>${esc(p.name)}</b><div class="bar"><i style="width:${p.score/mx*100}%"></i></div><span>${p.score}${p.gain?` <em>+${p.gain}</em>`:''}</span></div>`).join('')}</div>`,9);
  }
- const RUN={fibs:()=>fibs(3),snap:()=>snap(4),who:()=>who(4),near:()=>near(4),spy:()=>spy(2),doodle,dash};
+ const RUN={fibs:()=>fibs(3),snap:()=>snap(4),who:()=>who(4),near:()=>near(4),spy:()=>spy(2),hot:()=>hot(4),doodle,dash};
  async function start(g){
   if(running||!GAMES.includes(g)||online().length<(MIN[g]||2))return;running=true;unlock();
-  try{if(g==='party'){P.forEach(p=>p.score=0);const L=['who','fibs','near','snap','spy','doodle','dash'].filter(x=>online().length>=(MIN[x]||2));for(let i=0;i<L.length;i++){await RUN[L[i]]();if(i<L.length-1)await board()}await board(true)}
+  try{if(g==='party'){P.forEach(p=>p.score=0);const L=['who','fibs','near','snap','spy','doodle','hot','dash'].filter(x=>online().length>=(MIN[x]||2));for(let i=0;i<L.length;i++){await RUN[L[i]]();if(i<L.length-1)await board()}await board(true)}
    else{await RUN[g]();await board()}}catch(e){if(e!=='quit')console.error(e)}
   running=false;keep();menu()}
  function menu(){$('#tv').classList.remove('final');cur=null;$('#clock').textContent='';ask=null;ans={};phase='menu';step++;game='menu';title('Crackers!');lobby();strip();push()}
@@ -148,6 +168,7 @@ export async function host(code,root){
   if(m.k==='bye'){p.seen=0;strip();lobby();push();return}
   if(m.k==='ans'&&ask&&phase==='ask'&&m.q===ask.id&&ask.who.includes(m.id)){
    if(ask.type==='tap'){ans[m.id]=Math.max(ans[m.id]||0,Math.min(m.v|0,ask.goal));return}
+   if(ask.type==='hot'){if(m.id===ask.holder&&m.v===ask.pass&&now()-ring.at>600)toss();return}
    if(m.id in ans)return;let v=m.v;
    if(ask.type==='text'){v=String(v||'').replace(/\s+/g,' ').trim().slice(0,40);if(!v)return;if(ask.ban&&m.id!==ask.spy&&same(v,ask.ban)){rej[m.id]=(m.t|0);push();return}if(ask.truth&&same(v,ask.truth)){rej[m.id]=(m.t|0);push();return}}
    if(ask.type==='pick'){const o=ask.opts.find(o=>o.v===v);if(!o||(o.no||[]).includes(m.id))return}
