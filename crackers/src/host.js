@@ -1,5 +1,5 @@
-import {connect,rid} from './net.js';import {av,avName,AVN,pic,esc} from './art.js';import {CONTENT,GAMES,t,lang,setLang,langBar} from './lang.js';import {sfx,unlock} from './sound.js';import qrcode from 'qrcode-generator';
-const BG={menu:'#d81e4f',fibs:'#d8457f',snap:'#1c63c9',who:'#6a34b8',doodle:'#0d8a7f',dash:'#3f8a2a'};
+import {connect,rid} from './net.js';import {av,avName,AVN,pic,esc} from './art.js';import {CONTENT,GAMES,MIN,t,lang,setLang,langBar} from './lang.js';import {sfx,unlock} from './sound.js';import {NEAR,SPY} from './content2.js';import qrcode from 'qrcode-generator';
+const BG={menu:'#d81e4f',fibs:'#d8457f',snap:'#1c63c9',who:'#6a34b8',doodle:'#0d8a7f',near:'#b8480e',spy:'#3a2a5c',dash:'#3f8a2a'};
 const $=s=>document.querySelector(s),now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -17,7 +17,7 @@ export async function host(code,root){
  const keep=()=>save('ck_host',{code,players:P.map(({id,name,av,score})=>({id,name,av,score}))});
  const settle=()=>{const c=cur;cur=null;$('#clock').textContent='';c&&c.res()};
  const hold=()=>new Promise((res,no)=>{cur={res,no}});
- let doAsk=async function(o,s){const who=online().map(p=>p.id);ask={id:sid.slice(0,4)+(++qid),who,...o};ans={};rej={};phase='ask';step++;secs=s;end=now()+s*1000;sfx.ask();strip();push();await hold();const a=ans;phase='look';step++;ask=null;strip();push();return a}
+ async function doAsk(o,s){const who=online().map(p=>p.id).filter(i=>i!==o.skip&&(!o.only||o.only.includes(i)));ask={id:sid.slice(0,4)+(++qid),who,...o};ans={};rej={};phase='ask';step++;secs=s;end=now()+s*1000;sfx.ask();strip();push();await hold();const a=ans;phase='look';step++;ask=null;strip();push();return a}
  async function look(h,s){if(h!=null)scene(h);phase='look';step++;ask=null;end=now()+s*1000;strip();push();await hold()}
  setInterval(()=>{
   if(!cur)return;const l=end-now();
@@ -82,6 +82,36 @@ export async function host(code,root){
    scene(S());const v=await doAsk({type:'pick',q:t('whatdraw')((P.find(p=>p.id===id)||{}).name),opts:O.map((x,i)=>({v:i,t:x})),skip:id},30);
    const ok=Object.keys(v).filter(k=>O[v[k]]===truth);ok.forEach(k=>{add(k,400);add(id,200)});ok.length?sfx.yes():sfx.boo();await look(S(1,v),7);
   }}
+ async function near(c){
+  await intro('near');
+  for(const [en,pt,n] of draw('near',NEAR,c)){
+   const q=lang()==='pt'?pt:en,Q=`<h2 class="q">${esc(q)}</h2>`;
+   scene(Q+`<p class="sub">${t('nearSub')}</p>`);
+   const a=await doAsk({type:'num',q},45),R=Object.keys(a).map(id=>({id,d:Math.abs(a[id]-n)})).sort((x,y)=>x.d-y.d),ds=[...new Set(R.map(r=>r.d))];
+   sfx.tick();await look(Q+`<div class="count num">...</div>`,2);
+   R.forEach(r=>{r.k=ds.indexOf(r.d);r.p=([500,300,100][r.k]||0)+(r.d?0:500);if(r.p)add(r.id,r.p)});sfx.yes();
+   await look(Q+`<div class="ans">${t('answer')}<b>${n}</b></div><div class="opts m">${R.map(r=>`<div class="opt ${r.k?'':'truth'}"><b>${a[r.id]}</b><div>${chips([r.id],40)}</div><small>${r.d?t('off')(r.d):t('exact')}${r.p?' +'+r.p:''}</small></div>`).join('')}</div>`,10);
+  }}
+ async function spy(c){
+  await intro('spy');const order=shuf(online().map(p=>p.id));
+  for(const top of draw('spy',SPY,c)){
+   const li=lang()==='pt'?1:0,on=online().map(p=>p.id);if(on.length<3)return;
+   let imp=order.find(i=>on.includes(i));if(!imp)imp=shuf(on)[0];order.splice(order.indexOf(imp),1);
+   const words=top.slice(1).map(w=>w[li]),word=shuf(words)[0],per={},H=`<h2 class="q">${t('topic')}${esc(top[0][li])}</h2>`;
+   on.forEach(i=>per[i]=i===imp?t('isSpy'):t('secret')(word));
+   scene(H+`<p class="sub">${t('clue1')}</p>`);
+   const a=await doAsk({type:'text',q:t('topic')+top[0][li],hint:t('clueHint'),note:t('clue1'),per,ban:word,spy:imp,rejMsg:t('noWord')},60);
+   const L=v=>`<div class="opts m">${on.map(i=>`<div class="opt ${v&&i===imp?'truth':''}"><b>${a[i]?esc(a[i]):'...'}</b><div>${chips([i],44)}</div>${v?`<small>${t('vote')(Object.keys(v).filter(k=>v[k]===i).length)}</small>`:''}</div>`).join('')}</div>`;
+   scene(H+L()+`<p class="sub">${t('whoSpy')} ${t('talk')}</p>`);
+   const v=await doAsk({type:'pick',q:t('whoSpy'),opts:on.map(i=>{const p=P.find(x=>x.id===i)||{name:'?',av:0};return{v:i,t:p.name+(a[i]?': '+a[i]:''),av:p.av,no:[i]}})},90);
+   const cnt=i=>Object.keys(v).filter(k=>v[k]===i).length,mine=cnt(imp),got=mine>0&&on.every(i=>i===imp||cnt(i)<mine);
+   Object.keys(v).forEach(k=>{if(v[k]===imp)add(k,400)});const W=`<h2 class="q">${t('was')(nm(imp))}</h2>`;
+   if(!got){add(imp,800);sfx.boo();await look(W+L(v)+`<p class="sub">${t('away')}. ${esc(t('wordWas')(word))}</p>`,10);continue}
+   sfx.yes();scene(W+L(v)+`<p class="sub">${t('caught')}</p>`);
+   const O=shuf([word,...shuf(words.filter(w=>w!==word)).slice(0,3)]),g=await doAsk({type:'pick',q:t('guessWord'),only:[imp],opts:O.map((x,i)=>({v:i,t:x}))},25);
+   const ok=O[g[imp]]===word;if(ok)add(imp,400);ok?sfx.yes():sfx.boo();
+   await look(W+`<div class="row">${face(imp,260)}</div><p class="sub">${ok?t('stole'):t('notStole')} ${esc(t('wordWas')(word))}</p>`,8);
+  }}
  async function dash(){
   await intro('dash');const goal=90,R=online();let fin=[];
   const lanes=()=>`<div class="track">${R.map(p=>`<div class="lane"><b>${esc(p.name)}</b><div class="run"><span id="r${p.id}">${av(p.av,Math.min(90,520/R.length))}</span></div></div>`).join('')}</div>`;
@@ -98,16 +128,16 @@ export async function host(code,root){
   $('#tv').classList.toggle('final',!!final);if(final){sfx.bells();await look(`<div class="intro"><div class="big">${t('winx')(R[0]?esc(R[0].name):'')}</div><div class="row votes">${R.slice(0,3).map((p,i)=>`<div>${av(p.av,300-i*70)}<b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('')}</div>${R.length>1?`<p class="sub">${t('wash')}${esc(R[R.length-1].name)}</p>`:''}</div>`,60)}
   else await look(`<div class="board">${R.slice(0,10).map(p=>`<div>${av(p.av,54)}<b>${esc(p.name)}</b><div class="bar"><i style="width:${p.score/mx*100}%"></i></div><span>${p.score}${p.gain?` <em>+${p.gain}</em>`:''}</span></div>`).join('')}</div>`,9);
  }
- const RUN={fibs:()=>fibs(3),snap:()=>snap(4),who:()=>who(4),doodle,dash};
+ const RUN={fibs:()=>fibs(3),snap:()=>snap(4),who:()=>who(4),near:()=>near(4),spy:()=>spy(2),doodle,dash};
  async function start(g){
-  if(running||!GAMES.includes(g)||online().length<2)return;running=true;unlock();
-  try{if(g==='party'){P.forEach(p=>p.score=0);const L=['who','fibs','snap','doodle','dash'];for(let i=0;i<L.length;i++){await RUN[L[i]]();if(i<L.length-1)await board()}await board(true)}
+  if(running||!GAMES.includes(g)||online().length<(MIN[g]||2))return;running=true;unlock();
+  try{if(g==='party'){P.forEach(p=>p.score=0);const L=['who','fibs','near','snap','spy','doodle','dash'].filter(x=>online().length>=(MIN[x]||2));for(let i=0;i<L.length;i++){await RUN[L[i]]();if(i<L.length-1)await board()}await board(true)}
    else{await RUN[g]();await board()}}catch(e){if(e!=='quit')console.error(e)}
   running=false;keep();menu()}
  function menu(){$('#tv').classList.remove('final');cur=null;$('#clock').textContent='';ask=null;ans={};phase='menu';step++;game='menu';title('Crackers!');lobby();strip();push()}
  function tongue(l){if(phase!=='menu'||running)return;setLang(l);step++;lobby();strip();push()}
  function lobby(){if(phase!=='menu')return;const q=qrcode(0,'M');q.addData(link());q.make();const c=online().length;
-  scene(`<div class="lobby"><div class="qr">${q.createSvgTag({cellSize:8,margin:3,scalable:true})}</div><div><h2>${links?t('scan'):t('connecting')}</h2><p>${t('point')}</p><p class="code">${code}</p><p class="wee">${t('goto')}${esc(link().split('#')[0].replace(/^https?:\/\//,''))}</p><div class="games">${GAMES.map(g=>`<button data-g="${g}" ${c<2?'disabled':''}>${t(g)}</button>`).join('')}</div><p class="wee">${c<2?t('need2'):t('capch')}</p>${langBar()}</div></div>`)}
+  scene(`<div class="lobby"><div class="qr">${q.createSvgTag({cellSize:8,margin:3,scalable:true})}</div><div><h2>${links?t('scan'):t('connecting')}</h2><p>${t('point')}</p><p class="code">${code}</p><p class="wee">${t('goto')}${esc(link().split('#')[0].replace(/^https?:\/\//,''))}</p><div class="games">${GAMES.map(g=>`<button data-g="${g}" ${c<(MIN[g]||2)?'disabled':''}>${t(g)}</button>`).join('')}</div><p class="wee">${c<2?t('need2'):t('capch')}</p>${langBar()}</div></div>`)}
  $('#sc').addEventListener('click',e=>{const b=e.target.closest('[data-g]');unlock();if(b)start(b.dataset.g);const l=e.target.closest('[data-l]');if(l)tongue(l.dataset.l)});
  function msg(m){
   if(!m||typeof m.id!=='string'||!/^[a-f0-9]{16}$/.test(m.id))return;let p=P.find(x=>x.id===m.id);
@@ -119,16 +149,15 @@ export async function host(code,root){
   if(m.k==='ans'&&ask&&phase==='ask'&&m.q===ask.id&&ask.who.includes(m.id)){
    if(ask.type==='tap'){ans[m.id]=Math.max(ans[m.id]||0,Math.min(m.v|0,ask.goal));return}
    if(m.id in ans)return;let v=m.v;
-   if(ask.type==='text'){v=String(v||'').replace(/\s+/g,' ').trim().slice(0,40);if(!v)return;if(ask.truth&&same(v,ask.truth)){rej[m.id]=(m.t|0);push();return}}
+   if(ask.type==='text'){v=String(v||'').replace(/\s+/g,' ').trim().slice(0,40);if(!v)return;if(ask.ban&&m.id!==ask.spy&&same(v,ask.ban)){rej[m.id]=(m.t|0);push();return}if(ask.truth&&same(v,ask.truth)){rej[m.id]=(m.t|0);push();return}}
    if(ask.type==='pick'){const o=ask.opts.find(o=>o.v===v);if(!o||(o.no||[]).includes(m.id))return}
+   if(ask.type==='num'){v=Math.floor(Number(v));if(!(v>=0&&v<=999999999))return}
    if(ask.type==='draw'&&!Array.isArray(v))return;
    ans[m.id]=v;sfx.ding();strip();push()}
   if(m.k==='vip'&&m.id===vip()&&m.step===step){
    if(m.a==='start')start(m.g);else if(m.a==='lang')tongue(m.g);else if(m.a==='next'&&cur)settle();else if(m.a==='more'&&phase==='ask'){end+=30000;push()}
    else if(m.a==='quit'&&cur){const c=cur;cur=null;c.no('quit')}else if(m.a==='reset'&&phase==='menu'){P=online();P.forEach(p=>p.score=0);keep();strip();push()}}
  }
- // the artist of a doodle does not guess it
- const _ask=doAsk;doAsk=async(o,s)=>{const r=_ask(o,s);if(o.skip){ask.who=ask.who.filter(i=>i!==o.skip);push()}return r};
  menu();
  const lock=()=>{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};lock();document.addEventListener('visibilitychange',()=>{if(!document.hidden){lock();net&&net.wake()}});
  net=await connect('host',code,msg,c=>{const f=!links;links=c;if(f||!c)lobby();push()});

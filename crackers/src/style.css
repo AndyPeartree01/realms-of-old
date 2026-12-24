@@ -43,3 +43,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;border-ra
 .langs{display:flex;justify-content:center}.langs button{min-height:44px;padding:6px 18px;border-radius:0;font-size:16px;color:#2b0a1a}.langs button:first-child{border-radius:14px 0 0 14px}.langs button:last-child{border-radius:0 14px 14px 0}.langs .on{background:#2b0a1a;color:#fff}
 .lobby .langs{justify-content:flex-start}.lobby .langs button{font-size:22px}.lobby>div{grid-gap:12px}.lobby h2{font-size:70px}.code{font-size:96px}
 #cnt{margin-left:auto;margin-right:40px;font-size:32px}.cn{background:#ffd23f;border-radius:20px;padding:4px 18px}
+.lobby .games{grid-template-columns:repeat(4,1fr);grid-gap:10px}.lobby .games button{font-size:20px;padding:8px 6px;line-height:1.1;min-height:62px}
+.num{font-size:200px}.ans{text-align:center;font-size:44px}.ans b{font:400 100px/1 "Lilita One",sans-serif;color:#ffd23f}
