@@ -1,0 +1,136 @@
+import {connect,rid} from './net.js';import {av,avName,AVN,pic,esc} from './art.js';import {CONTENT,GAMES,t,lang,setLang,langBar} from './lang.js';import {sfx,unlock} from './sound.js';import qrcode from 'qrcode-generator';
+const BG={menu:'#d81e4f',fibs:'#d8457f',snap:'#1c63c9',who:'#6a34b8',doodle:'#0d8a7f',dash:'#3f8a2a'};
+const $=s=>document.querySelector(s),now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+export async function host(code,root){
+ const sid=rid(),old=load('ck_host',{});let n=0,net,links=0,cur=null,qid=0,ans={},rej={},game='menu',running=false,lastTick=0;
+ let P=old.code===code?old.players.map(p=>({...p,seen:0})):[],ask=null,phase='menu',end=0,secs=0,step=0;
+ const online=()=>P.filter(p=>now()-p.seen<16000),vip=()=>(online()[0]||{}).id;
+ root.innerHTML=`<div id="tv"><header><h1 id="gt"></h1><span id="cnt"></span><div id="clock"></div></header><main id="sc"></main><footer id="strip"></footer></div><div id="turn"><b>${t('turn')}</b><p>${t('turn2')}</p></div>`;
+ const fit=()=>{const k=Math.min(innerWidth/1600,innerHeight/900);$('#tv').style.transform=`translate(${(innerWidth-1600*k)/2}px,${(innerHeight-900*k)/2}px) scale(${k})`};addEventListener('resize',fit);fit();
+ const link=()=>location.origin+location.pathname+'#'+code+(lang()==='pt'?'-pt':'');
+ const strip=()=>{const v=vip();$('#cnt').textContent=t('conn')(online().length);$('#strip').innerHTML=P.map(p=>`<div class="pl ${now()-p.seen<16000?'':'off'} ${ask&&ask.who.includes(p.id)&&p.id in ans?'done':''}">${av(p.av,74)}<div><b>${esc(p.name)}${p.id===v?'<i>'+t('captain')+'</i>':''}</b><span>${p.score}</span></div></div>`).join('')};
+ const title=x=>{$('#gt').textContent=x;document.body.style.background=BG[game]||BG.menu};
+ const scene=h=>{$('#sc').innerHTML=h};
+ const push=()=>{if(!net)return;net.send({k:'s',sid,n:++n,phase,step,game,lang:lang(),on:online().length,vip:vip(),left:phase==='ask'?Math.max(0,end-now()):0,rej,done:ask?Object.keys(ans):[],ask,players:P.map(p=>({id:p.id,name:p.name,av:p.av,score:p.score}))})};
+ const keep=()=>save('ck_host',{code,players:P.map(({id,name,av,score})=>({id,name,av,score}))});
+ const settle=()=>{const c=cur;cur=null;$('#clock').textContent='';c&&c.res()};
+ const hold=()=>new Promise((res,no)=>{cur={res,no}});
+ let doAsk=async function(o,s){const who=online().map(p=>p.id);ask={id:sid.slice(0,4)+(++qid),who,...o};ans={};rej={};phase='ask';step++;secs=s;end=now()+s*1000;sfx.ask();strip();push();await hold();const a=ans;phase='look';step++;ask=null;strip();push();return a}
+ async function look(h,s){if(h!=null)scene(h);phase='look';step++;ask=null;end=now()+s*1000;strip();push();await hold()}
+ setInterval(()=>{
+  if(!cur)return;const l=end-now();
+  if(phase==='ask'){const c=Math.ceil(l/1000);$('#clock').textContent=Math.max(0,c);$('#clock').className=c<=5?'hot':'';if(c<=5&&c>0&&c!==lastTick){lastTick=c;sfx.tick()}
+   const need=ask.who.filter(id=>online().some(p=>p.id===id));if(l<=0||(ask.type!=='tap'&&need.length&&need.every(id=>id in ans)))settle()}
+  else if(l<=0)settle()},200);
+ setInterval(()=>{push();strip()},2500);
+ const add=(id,s)=>{const p=P.find(x=>x.id===id);if(p){p.score+=s;p.gain=(p.gain||0)+s}};
+ const nm=id=>esc((P.find(p=>p.id===id)||{name:'?'}).name),face=(id,s)=>av((P.find(p=>p.id===id)||{av:0}).av,s);
+ const chips=(ids,s)=>ids.map(i=>`<span class="chip">${face(i,s||48)}${nm(i)}</span>`).join('');
+ const draw=(k,pool,c)=>{let used=load('ck_used_'+k,[]);let left=pool.map((_,i)=>i).filter(i=>!used.includes(i));if(left.length<c){used=[];left=pool.map((_,i)=>i)}const got=shuf(left).slice(0,c);save('ck_used_'+k,used.concat(got));return got.map(i=>pool[i])};
+ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/^\s*(a|an|the|my|some|their|your|o|os|as|um|uma|uns|umas|meu|minha|no|na|num|numa|de|do|da)\s+/,'').replace(/\s+/g,' ').trim().replace(/(\w{3,}?)(es|s)$/,'$1');
+ const lev=(a,b)=>{let r=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let p=i-1;r[0]=i;for(let j=1;j<=b.length;j++){const o=r[j];r[j]=Math.min(r[j]+1,r[j-1]+1,p+(a[i-1]!==b[j-1]));p=o}}return r[b.length]};
+ const same=(x,y)=>{const a=norm(x),b=norm(y);if(!a||!b)return x.trim().toLowerCase()===y.trim().toLowerCase();return a===b||a.replace(/ /g,'')===b.replace(/ /g,'')||(Math.min(a.length,b.length)>=5&&lev(a,b)<=1)};
+ const intro=async g=>{game=g;title(t(g));P.forEach(p=>p.gain=0);await look(`<div class="intro"><div class="big">${t(g)}</div><p>${t('h_'+g)}</p><div class="row">${shuf(online()).slice(0,6).map(p=>av(p.av,150)).join('')}</div></div>`,7)};
+ async function fibs(c){
+  await intro('fibs');
+  for(const [q,truth,decoys] of draw('fibs',CONTENT[lang()].FIBS,c)){
+   const Q=`<h2 class="q">${esc(q).replace('___','<u style="width:200px"></u>')}</h2>`;
+   scene(Q+'<p class="sub">'+t('typeFake')+'</p>');
+   const a=await doAsk({type:'text',q,hint:t('yourFake'),truth},75);
+   const op=[{t:truth,by:[],truth:1}];
+   for(const id in a){const o=op.find(o=>!o.truth&&same(o.t,a[id]));o?o.by.push(id):op.push({t:a[id].toLowerCase(),by:[id]})}
+   for(const d of shuf(decoys))if(op.length<4&&!op.some(o=>same(o.t,d)))op.push({t:d,by:[],house:1});
+   const O=shuf(op);O.forEach((o,i)=>o.v=[]);
+   const list=(shown)=>`<div class="opts n${O.length>6?'m':''}">${O.map((o,i)=>`<div class="opt ${shown.includes(i)?(o.truth?'truth':'fib'):''}"><b>${esc(o.t)}</b>${shown.includes(i)?`<div>${o.v.length?chips(o.v,40):''}</div><small>${o.truth?t('truth'):o.house?t('byTV'):t('by')+o.by.map(nm).join(', ')}</small>`:''}</div>`).join('')}</div>`;
+   scene(Q+list([]));
+   const v=await doAsk({type:'pick',q:t('which'),opts:O.map((o,i)=>({v:i,t:o.t,no:o.by}))},45);
+   for(const id in v)O[v[id]].v.push(id);
+   const sh=[];
+   for(const i of O.map((_,i)=>i).filter(i=>!O[i].truth).sort((x,y)=>O[x].v.length-O[y].v.length)){if(!O[i].v.length){sh.push(i);continue}sh.push(i);O[i].by.forEach(b=>add(b,250*O[i].v.length));sfx.boo();await look(Q+list(sh),3)}
+   const T=O.findIndex(o=>o.truth);sh.push(T);O[T].v.forEach(i=>add(i,500));sfx.yes();await look(Q+list(sh),9);
+  }}
+ async function snap(c){
+  await intro('snap');
+  for(const q of draw('snap',CONTENT[lang()].SNAP,c)){
+   scene(`<h2 class="q">${esc(q)}</h2><p class="sub">${t('most')}</p>`);
+   const a=await doAsk({type:'text',q,hint:t('your')},45),G=[];
+   for(const id in a){const g=G.find(g=>same(g.t,a[id]));g?g.by.push(id):G.push({t:a[id],by:[id]})}
+   G.sort((x,y)=>y.by.length-x.by.length);const top=G.length?G[0].by.length:0;
+   if(top>1)G.filter(g=>g.by.length===top).forEach(g=>{g.win=1;g.by.forEach(i=>add(i,500))});top>1?sfx.yes():sfx.boo();
+   await look(`<h2 class="q">${esc(q)}</h2><p class="sub">${top>1?t('great'):t('nomatch')}</p><div class="opts m">${G.map(g=>`<div class="opt ${g.win?'truth':''}"><b>${esc(g.t)}</b><div>${chips(g.by,40)}</div></div>`).join('')}</div>`,10);
+  }}
+ async function who(c){
+  await intro('who');
+  for(const w of draw('who',CONTENT[lang()].WHO,c)){
+   const q=t('whoq')(w);
+   scene(`<h2 class="q">${esc(q)}</h2><div class="row">${online().map(p=>av(p.av,120)).join('')}</div>`);
+   const a=await doAsk({type:'pick',q,opts:P.map(p=>({v:p.id,t:p.name,av:p.av}))},35),T={};
+   for(const id in a)(T[a[id]]=T[a[id]]||[]).push(id);
+   const R=Object.keys(T).sort((x,y)=>T[y].length-T[x].length),top=R.length?T[R[0]].length:0;
+   const W=R.filter(i=>T[i].length===top);W.forEach(i=>{add(i,200);T[i].forEach(v=>add(v,300))});sfx.yes();
+   await look(`<h2 class="q">${esc(q)}</h2><div class="row votes">${R.map(i=>`<div class="${W.includes(i)?'win':''}">${face(i,W.includes(i)?210:120)}<b>${nm(i)}</b><span>${t('vote')(T[i].length)}</span></div>`).join('')||'<p class="sub">'+t('novote')+'</p>'}</div>`,9);
+  }}
+ async function doodle(){
+  await intro('doodle');const DOODLES=CONTENT[lang()].DOODLES,on=online(),pr=draw('doodle',DOODLES,on.length),per={};on.forEach((p,i)=>per[p.id]=pr[i]);
+  scene(`<h2 class="q">${t('drawAll')}</h2><p class="sub">${t('drawSub')}</p>`);
+  const a=await doAsk({type:'draw',q:t('drawThis'),per},90);
+  for(const id of shuf(Object.keys(a))){
+   const truth=per[id],O=shuf([truth,...shuf(DOODLES.filter(d=>d!==truth)).slice(0,3)]);
+   const S=(r,v)=>`<div class="dd"><div class="paper">${pic(a[id],560)}</div><div><h2>${t('whatdraw')(nm(id))}</h2>${O.map((o,i)=>`<div class="opt ${r?(o===truth?'truth':'fib'):''}"><b>${esc(o)}</b>${r?`<div>${chips(Object.keys(v).filter(k=>v[k]===i),36)}</div>`:''}</div>`).join('')}</div></div>`;
+   scene(S());const v=await doAsk({type:'pick',q:t('whatdraw')((P.find(p=>p.id===id)||{}).name),opts:O.map((x,i)=>({v:i,t:x})),skip:id},30);
+   const ok=Object.keys(v).filter(k=>O[v[k]]===truth);ok.forEach(k=>{add(k,400);add(id,200)});ok.length?sfx.yes():sfx.boo();await look(S(1,v),7);
+  }}
+ async function dash(){
+  await intro('dash');const goal=90,R=online();let fin=[];
+  const lanes=()=>`<div class="track">${R.map(p=>`<div class="lane"><b>${esc(p.name)}</b><div class="run"><span id="r${p.id}">${av(p.av,Math.min(90,520/R.length))}</span></div></div>`).join('')}</div>`;
+  for(const c of ['3','2','1']){sfx.tick();await look(`<div class="count">${c}</div>`,1)}
+  scene(lanes());sfx.go();
+  const tm=setInterval(()=>{R.forEach(p=>{const c=Math.min(goal,ans[p.id]||0),e=document.getElementById('r'+p.id);if(e)e.style.left=c/goal*88+'%';if(c>=goal&&!fin.includes(p.id)){fin.push(p.id);sfx.ding()}});if(phase==='ask'&&(fin.length>=Math.max(1,R.filter(p=>now()-p.seen<9000).length-1)))end=Math.min(end,now()+1200)},120);
+  let a;try{a=await doAsk({type:'tap',q:t('tap'),goal},25)}finally{clearInterval(tm)}
+  const ord=fin.concat(R.map(p=>p.id).filter(i=>!fin.includes(i)).sort((x,y)=>(a[y]||0)-(a[x]||0))),pts=[1000,700,500,300,200];
+  ord.forEach((id,i)=>add(id,(a[id]||0)>0?(pts[i]||100):0));sfx.yes();
+  await look(`<div class="intro"><div class="big">${t('windash')(nm(ord[0]))}</div><div class="row votes">${ord.slice(0,5).map((i,k)=>`<div>${face(i,200-k*25)}<b>${nm(i)}</b><span>+${(a[i]||0)>0?(pts[k]||100):0}</span></div>`).join('')}</div></div>`,9);
+ }
+ async function board(final){
+  game='menu';title(final?t('final'):t('sofar'));const R=P.slice().sort((a,b)=>b.score-a.score),mx=Math.max(1,R.length?R[0].score:1);
+  $('#tv').classList.toggle('final',!!final);if(final){sfx.bells();await look(`<div class="intro"><div class="big">${t('winx')(R[0]?esc(R[0].name):'')}</div><div class="row votes">${R.slice(0,3).map((p,i)=>`<div>${av(p.av,300-i*70)}<b>${esc(p.name)}</b><span>${p.score}</span></div>`).join('')}</div>${R.length>1?`<p class="sub">${t('wash')}${esc(R[R.length-1].name)}</p>`:''}</div>`,60)}
+  else await look(`<div class="board">${R.slice(0,10).map(p=>`<div>${av(p.av,54)}<b>${esc(p.name)}</b><div class="bar"><i style="width:${p.score/mx*100}%"></i></div><span>${p.score}${p.gain?` <em>+${p.gain}</em>`:''}</span></div>`).join('')}</div>`,9);
+ }
+ const RUN={fibs:()=>fibs(3),snap:()=>snap(4),who:()=>who(4),doodle,dash};
+ async function start(g){
+  if(running||!GAMES.includes(g)||online().length<2)return;running=true;unlock();
+  try{if(g==='party'){P.forEach(p=>p.score=0);const L=['who','fibs','snap','doodle','dash'];for(let i=0;i<L.length;i++){await RUN[L[i]]();if(i<L.length-1)await board()}await board(true)}
+   else{await RUN[g]();await board()}}catch(e){if(e!=='quit')console.error(e)}
+  running=false;keep();menu()}
+ function menu(){$('#tv').classList.remove('final');cur=null;$('#clock').textContent='';ask=null;ans={};phase='menu';step++;game='menu';title('Crackers!');lobby();strip();push()}
+ function tongue(l){if(phase!=='menu'||running)return;setLang(l);step++;lobby();strip();push()}
+ function lobby(){if(phase!=='menu')return;const q=qrcode(0,'M');q.addData(link());q.make();const c=online().length;
+  scene(`<div class="lobby"><div class="qr">${q.createSvgTag({cellSize:8,margin:3,scalable:true})}</div><div><h2>${links?t('scan'):t('connecting')}</h2><p>${t('point')}</p><p class="code">${code}</p><p class="wee">${t('goto')}${esc(link().split('#')[0].replace(/^https?:\/\//,''))}</p><div class="games">${GAMES.map(g=>`<button data-g="${g}" ${c<2?'disabled':''}>${t(g)}</button>`).join('')}</div><p class="wee">${c<2?t('need2'):t('capch')}</p>${langBar()}</div></div>`)}
+ $('#sc').addEventListener('click',e=>{const b=e.target.closest('[data-g]');unlock();if(b)start(b.dataset.g);const l=e.target.closest('[data-l]');if(l)tongue(l.dataset.l)});
+ function msg(m){
+  if(!m||typeof m.id!=='string'||!/^[a-f0-9]{16}$/.test(m.id))return;let p=P.find(x=>x.id===m.id);
+  if(m.k==='hello'){const name=String(m.name||'').trim().slice(0,12)||'Mystery',a=Math.max(0,Math.min(AVN-1,m.av|0));
+   if(!p){if(P.length>=12){const o=P.findIndex(x=>now()-x.seen>16000);if(o<0)return;P.splice(o,1)}p={id:m.id,name,av:a,score:0,seen:now()};P.push(p);sfx.join()}
+   p.name=name;p.av=a;p.seen=now();keep();strip();lobby();push();return}
+  if(!p)return;const was=now()-p.seen<16000;p.seen=now();if(!was){strip();lobby();push()}
+  if(m.k==='bye'){p.seen=0;strip();lobby();push();return}
+  if(m.k==='ans'&&ask&&phase==='ask'&&m.q===ask.id&&ask.who.includes(m.id)){
+   if(ask.type==='tap'){ans[m.id]=Math.max(ans[m.id]||0,Math.min(m.v|0,ask.goal));return}
+   if(m.id in ans)return;let v=m.v;
+   if(ask.type==='text'){v=String(v||'').replace(/\s+/g,' ').trim().slice(0,40);if(!v)return;if(ask.truth&&same(v,ask.truth)){rej[m.id]=(m.t|0);push();return}}
+   if(ask.type==='pick'){const o=ask.opts.find(o=>o.v===v);if(!o||(o.no||[]).includes(m.id))return}
+   if(ask.type==='draw'&&!Array.isArray(v))return;
+   ans[m.id]=v;sfx.ding();strip();push()}
+  if(m.k==='vip'&&m.id===vip()&&m.step===step){
+   if(m.a==='start')start(m.g);else if(m.a==='lang')tongue(m.g);else if(m.a==='next'&&cur)settle();else if(m.a==='more'&&phase==='ask'){end+=30000;push()}
+   else if(m.a==='quit'&&cur){const c=cur;cur=null;c.no('quit')}else if(m.a==='reset'&&phase==='menu'){P=online();P.forEach(p=>p.score=0);keep();strip();push()}}
+ }
+ // the artist of a doodle does not guess it
+ const _ask=doAsk;doAsk=async(o,s)=>{const r=_ask(o,s);if(o.skip){ask.who=ask.who.filter(i=>i!==o.skip);push()}return r};
+ menu();
+ const lock=()=>{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};lock();document.addEventListener('visibilitychange',()=>{if(!document.hidden){lock();net&&net.wake()}});
+ net=await connect('host',code,msg,c=>{const f=!links;links=c;if(f||!c)lobby();push()});
+ setTimeout(()=>{if(!links&&phase==='menu')$('.lobby h2').textContent=t('noconn')},15000);
+}
