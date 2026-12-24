@@ -51,3 +51,13 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;border-ra
 #spud{position:absolute;transition:left .25s,top .25s;animation:wob .7s infinite alternate ease-in-out}@keyframes wob{from{transform:rotate(-14deg)}to{transform:rotate(14deg) scale(1.08)}}
 .burnt .av{filter:brightness(.35) sepia(.4)}
 .hotb{background:#ff7a3d;color:#2b0a1a;width:100%}.hotb span{font:400 32px/1.1 "Lilita One",sans-serif;margin-bottom:14px}.hotb small{font-size:18px;margin-top:10px}.hotb.gone{opacity:.5}
+.langs button{white-space:nowrap;padding:6px 14px}.langs button:not(:first-child):not(:last-child){border-radius:0}.ph .langs button{font-size:15px;padding:6px 11px}.mid p+.langs{margin-top:-8px}
+h2.q .bi,.sub .bi,.intro p .bi{display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:center}
+h2.q .sl,.sub .sl,.intro p .sl,.big .sl,.lobby h2 .sl,.ring .sl,.count .sl,.dd h2 .sl,.games .sl{display:none}
+h2.q .bi>span,.sub .bi>span,.intro p .bi>span{padding:0 34px}h2.q .p2,.sub .p2,.intro p .p2{border-left:5px solid rgba(255,255,255,.45);color:#ffe58a;height:100%;display:grid;align-content:center}
+.big .bi>span,.lobby h2 .bi>span,.ring h2 .bi>span,.dd h2 .bi>span,.games .bi>span{display:block}.big .p2,.lobby h2 .p2,.ring h2 .p2,.dd h2 .p2{color:#ffe58a}
+.both h2.q{font-size:46px}.both .sub{font-size:30px}.both .intro .big{font-size:92px}.both .intro p{font-size:34px}.both .lobby h2{font-size:48px}.both .lobby p{font-size:25px}.both .lobby .wee{font-size:21px}.both .lobby .code{font-size:88px}.both .lobby .games button{font-size:17px;padding:5px}
+.both .ring h2{font-size:58px}.both .dd h2{font-size:42px}.both .dd .opt b{font-size:28px}.both .opts .opt b{font-size:30px}.both .opts.m .opt b{font-size:25px}.both #gt{font-size:46px}.both #cnt{font-size:25px}.both .opt small{font-size:19px}.both.tv .final .big{font-size:66px}
+.pl i .sl,.pl i .p2{display:none}h2.q .p2{display:block}h2.q .p2,.sub .p2,.intro p .p2{align-self:center;height:auto}
+.notes{display:flex;justify-content:center;height:90px;align-items:flex-end}.notes i{width:26px;height:90px;margin:0 8px;background:#ffd23f;border-radius:13px;transform-origin:bottom;animation:eq .5s infinite alternate ease-in-out}@keyframes eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+h2.q .sl,.sub .sl,.intro p .sl,.big .sl,.lobby h2 .sl,.ring .sl,.count .sl,.dd h2 .sl,.games .sl{display:none!important}.ans b{margin-left:20px}

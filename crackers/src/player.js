@@ -1,14 +1,15 @@
-import {connect,rid} from './net.js';import {av,avName,AVN,esc,COL,potato} from './art.js';import {GAMES,MIN,t,lang,setLang,langBar} from './lang.js';
+import {connect,rid} from './net.js';import {av,avName,AVN,esc,COL,potato} from './art.js';import {GAMES,MIN,t,lang,setLang,langBar,localize,device} from './lang.js';
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 export async function player(code,root){
  let id=ls('ck_id');if(!id){id=rid();ls('ck_id',id)}
- let name=ls('ck_name')||'',face=ls('ck_av')===null?Math.random()*AVN|0:+ls('ck_av'),net,S=null,joined=false,sent=null,key='',last=0,links=0,taps=0,tapq='',endAt=0,helloAt=0,tries=0;
+ let raw=null,mine=ls('ck_mine')||(lang()==='both'?device():lang()),name=ls('ck_name')||'',face=ls('ck_av')===null?Math.random()*AVN|0:+ls('ck_av'),net,S=null,joined=false,sent=null,key='',last=0,links=0,taps=0,tapq='',endAt=0,helloAt=0,tries=0;
  const vibe=()=>{try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}};
- document.body.className='ph';
+ setLang(mine);document.body.className='ph';
+ const speak=l=>{mine=l;ls('ck_mine',l);const p=raw&&raw.lang;setLang(p&&p!=='both'&&joined?p:l);if(raw)S=localize(raw,lang())};
  function form(){
   root.innerHTML=`<form class="card" autocomplete="off"><h1>Crackers!</h1>${langBar()}<label for="nm">${t('name')}</label><input id="nm" maxlength="12" value="${esc(name)}" autocapitalize="words" enterkeyhint="go"><p>${t('face')}</p><div class="avs">${Array.from({length:AVN},(_,i)=>`<button type="button" data-i="${i}" class="${i===face?'on':''}" aria-label="${avName(i)}">${av(i,64)}</button>`).join('')}</div><button class="go">${t('join')}</button></form>`;
   root.querySelector('.avs').onclick=e=>{const b=e.target.closest('button');if(!b)return;face=+b.dataset.i;root.querySelectorAll('.avs button').forEach(x=>x.classList.toggle('on',x===b))};
-  root.querySelector('.langs').onclick=e=>{const b=e.target.closest('[data-l]');if(b){name=root.querySelector('#nm').value;setLang(b.dataset.l);form()}};
+  root.querySelector('.langs').onclick=e=>{const b=e.target.closest('[data-l]');if(b){name=root.querySelector('#nm').value;speak(b.dataset.l);form()}};
   root.querySelector('form').onsubmit=e=>{e.preventDefault();const v=root.querySelector('#nm').value.trim();if(!v){root.querySelector('#nm').focus();return}name=v;ls('ck_name',name);ls('ck_av',face);joined=true;key='';hello();draw()};
  }
  const tx=m=>net&&net.send({...m,id}),hello=()=>{helloAt=Date.now();tx({k:'hello',name,av:face})};
@@ -23,9 +24,9 @@ export async function player(code,root){
   const a=S.phase==='ask'?S.ask:null,inn=a&&a.who.includes(id),done=a&&S.done.includes(id);
   if(sent&&a&&sent.q===a.id&&S.rej[id]===sent.t){sent=null;key='';rejected=true}
   const wait=inn&&a.type!=='tap'&&(done||(sent&&sent.q===a.id));
-  const k=[S.phase,S.step,inn,wait,cap(),S.lang,S.phase==='menu'?S.players.length+'/'+S.on:0,S.phase!=='ask'?me.score:0,wait?S.done.length:0,a&&a.type==='hot'?a.holder+a.pass:0].join();if(k===key)return;key=k;
+  const k=[S.phase,S.step,inn,wait,cap(),S.lang+lang(),S.phase==='menu'?S.players.length+'/'+S.on:0,S.phase!=='ask'?me.score:0,wait?S.done.length:0,a&&a.type==='hot'?a.holder+a.pass:0].join();if(k===key)return;key=k;
   const top=`<div class="top">${av(me.av,44)}<b>${esc(me.name)}</b><span>${me.score}</span></div>`;
-  if(S.phase==='menu'){root.innerHTML=top+`<div class="card mid">${av(me.av,150)}<h2>${t('in')}</h2><p class="cn">${t('conn')(+S.on||0)}</p><p>${cap()?(S.players.length<2?t('one'):t('pick')):t('waitcap')}</p>${cap()&&S.players.length>1?`<div class="menu">${GAMES.map(g=>`<button data-a="start" data-g="${g}" class="${g==='party'?'go':''}" ${+S.on<(MIN[g]||2)?'disabled':''}>${t(g)}${+S.on<(MIN[g]||2)?'<small>'+t('need3')+'</small>':''}${g==='party'?'<small>'+t('partySub')+'</small>':''}</button>`).join('')}<button data-a="reset" class="q">${t('reset')}</button></div>`:''}${cap()?langBar():''}<button class="q" id="chg">${t('change')}</button></div>`;root.querySelector('#chg').onclick=()=>{joined=false;form()};return}
+  if(S.phase==='menu'){root.innerHTML=top+`<div class="card mid">${av(me.av,150)}<h2>${t('in')}</h2><p class="cn">${t('conn')(+S.on||0)}</p><p>${cap()?(S.players.length<2?t('one'):t('pick')):t('waitcap')}</p>${cap()&&S.players.length>1?`<div class="menu">${GAMES.map(g=>`<button data-a="start" data-g="${g}" class="${g==='party'?'go':''}" ${+S.on<(MIN[g]||2)?'disabled':''}>${t(g)}${+S.on<(MIN[g]||2)?'<small>'+t('need3')+'</small>':''}${g==='party'?'<small>'+t('partySub')+'</small>':''}</button>`).join('')}<button data-a="reset" class="q">${t('reset')}</button></div>`:''}${cap()?`<p>${t('tvLang')}</p>`+langBar(1,S.lang):''}${S.lang==='both'?`<p>${t('myLang')}</p>`+langBar(0,lang(),'m'):''}<button class="q" id="chg">${t('change')}</button></div>`;root.querySelector('#chg').onclick=()=>{joined=false;form()};return}
   if(!inn||wait){const left=a?a.who.filter(i=>!S.done.includes(i)&&i!==id).map(i=>(S.players.find(p=>p.id===i)||{}).name).filter(Boolean):[];
    root.innerHTML=top+`<div class="card mid">${av(me.av,150)}<h2>${wait?t('sent'):a&&a.skip===id?t('yours'):a&&!a.only?t('nextone'):t('look')}</h2>${a&&left.length?`<p>${t('waiting')}${esc(left.join(', '))}</p>`:''}${ctl(`<button data-a="next">${a?t('skip'):t('next')}</button>${a?'<button data-a="more">'+t('more')+'</button>':''}<button data-a="quit" class="q">${t('end')}</button>`)}</div>`;return}
   if(a.type==='hot'){
@@ -53,9 +54,9 @@ export async function player(code,root){
   root.querySelector('.pens').onclick=e=>{const b=e.target.closest('[data-c]');if(b){c=+b.dataset.c;root.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x===b))}else if(e.target.id==='un'){st.pop();all()}};
   pad.now=()=>st;pad.q=a.id;root.querySelector('#ok').onclick=()=>{if(st.length)answer(st)};
  }
- root.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&S){b.disabled=true;setTimeout(()=>{b.disabled=false},1200);vip(b.dataset.a,b.dataset.g)}const l=e.target.closest('[data-l]');if(l&&joined&&S)vip('lang',l.dataset.l)});
+ root.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&S){b.disabled=true;setTimeout(()=>{b.disabled=false},1200);vip(b.dataset.a,b.dataset.g)}const l=e.target.closest('[data-l]');if(l&&joined&&S)vip('lang',l.dataset.l);const o=e.target.closest('[data-m]');if(o&&S){speak(o.dataset.m);draw()}});
  let sid='',max=0;
- function msg(m){if(!m||m.k!=='s')return;if(m.sid!==sid){sid=m.sid;max=0;key=''}if(m.n<=max)return;max=m.n;last=Date.now();S=m;if(joined&&m.lang!==lang())setLang(m.lang);if(m.phase==='ask')endAt=Date.now()+m.left;draw()}
+ function msg(m){if(!m||m.k!=='s')return;if(m.sid!==sid){sid=m.sid;max=0;key=''}if(m.n<=max)return;max=m.n;last=Date.now();raw=m;if(joined)setLang(m.lang==='both'?mine:m.lang);S=localize(m,lang());if(m.phase==='ask')endAt=Date.now()+m.left;draw()}
  setInterval(()=>{ // resend anything the TV has not confirmed yet
   if(!joined||!net)return;const t=Date.now();
   const me=S&&S.players.find(p=>p.id===id);
