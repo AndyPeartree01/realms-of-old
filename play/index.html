@@ -71,6 +71,20 @@ h1{font:700 clamp(32px,8vw,48px)/1.05 Cinzel,serif;color:var(--gold);margin:0 0 
 @media(orientation:landscape) and (max-height:560px){#app{display:grid;grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:auto minmax(0,1fr);max-width:none}
  #top{grid-column:1/3;padding:3px 10px}#view{grid-row:2;grid-column:1}#panel{grid-row:2;grid-column:2;flex-direction:column;min-height:0;overflow-y:auto}#sel{flex:none}#cmds{max-height:none;overflow:visible}
  #quick{flex-direction:row-reverse;flex-wrap:wrap;max-width:calc(100% - 16px)}#quick button{min-height:44px}}
+/* title screen: a painted sunset scene with the name in the sky, and a command panel below it */
+#over.title{display:block;overflow:hidden;background:var(--lo);padding-top:0!important;padding-bottom:var(--app-bottom,max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))!important;padding-left:var(--app-left,max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px)));padding-right:var(--app-right,max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px)))}
+.title #card{display:flex;flex-direction:column;height:100%;max-width:none;padding:0;border:0;background:none;font-size:20px}
+#tfield{--in:var(--app-top,max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)));position:relative;flex:0 1000 52%;min-height:calc(205px + var(--in));overflow:hidden;background:#e9a04a}#tcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* the name is painted on the canvas; the real heading stays for screen readers and marks where the safe area ends */
+#tfield h1{position:absolute;top:var(--in);left:0;right:0;margin:0;color:transparent;text-shadow:none}
+#tpanel{flex:1 1 auto;min-height:0;overflow-y:auto;padding:8px}#tpanel>*{max-width:640px;margin-inline:auto}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tg+.tg,.title .row+.tg{margin-top:12px}.title #card .cmd{font-size:24px;padding:4px 11px;min-height:52px;justify-content:center}.title .cmd small{font-size:17px;margin-top:3px}
+.tg .wide{grid-column:1/-1;border-color:var(--gold) var(--lo) var(--lo) var(--gold)}
+.title .tg.sm{grid-template-columns:repeat(6,1fr)}.title #card .sm .cmd{font-size:18px;padding:3px 8px;min-height:46px;grid-column:span 2}.title #card .sm.five .cmd:nth-child(n+4),.title #card .sm.four .cmd{grid-column:span 3}
+.title #card .row{margin-top:12px}.title #card .row button{font-size:20px;width:100%;padding:3px 10px;min-height:46px}.title #tpanel p{font-size:17px;margin:8px auto 0;color:#d8c39a}.title details{margin-top:10px!important}
+@media(max-width:380px){.title #card .cmd{font-size:22px}}
+@media(min-width:700px) and (min-height:700px){.title #card .cmd{font-size:28px;min-height:64px}.title #card .sm .cmd,.title #card .row button{font-size:22px;min-height:54px}.title .cmd small,.title #tpanel p{font-size:20px}#tpanel{padding:14px}}
+@media(orientation:landscape) and (min-width:600px){.title #card{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,42%,460px);grid-template-rows:minmax(0,1fr)}#tpanel{padding-top:calc(8px + var(--app-top,max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px))))}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style></head><body>
 <div id="app">
@@ -1243,7 +1257,7 @@ const scene=`<svg viewBox="0 0 320 120" aria-hidden="true"><rect width="320" hei
 <rect x="128" y="62" width="64" height="34" fill="#b9a98a"/><rect x="160" y="62" width="32" height="34" fill="#9a8b70"/><path d="M122 64 L160 36 L198 64Z" fill="#7a3e1d"/><rect x="154" y="80" width="12" height="16" fill="#3b2412"/>
 <rect x="187" y="30" width="2" height="22" fill="#3b2412"/><rect x="189" y="30" width="13" height="8" fill="#2f6fd6"/>
 <g fill="#2f6fd6"><rect x="104" y="92" width="6" height="7"/><rect x="214" y="94" width="6" height="7"/></g><g fill="#e0b48a"><rect x="105" y="88" width="4" height="4"/><rect x="215" y="90" width="4" height="4"/></g></svg>`;
-function menu(title,text,btns,after=''){isTitle=0;$('card').innerHTML=scene+`<h1>${title}</h1>${text}<div class=row>${btns}</div>${after}`;$('over').hidden=false}
+function menu(title,text,btns,after=''){isTitle=0;$('over').classList.remove('title');$('card').innerHTML=scene+`<h1>${title}</h1>${text}<div class=row>${btns}</div>${after}`;$('over').hidden=false}
 const SKEY='realms-of-old-save-1';
 function serC(c0){if(!c0)return null;const c=Object.assign({},c0);delete c.fg;if(c.e)c.e=c.e.id;if(c.b)c.b=c.b.id;delete c.dp;if(c.bad)c.bad=[...c.bad];return c}
 function desC(c,byId){if(!c)return null;const hadB='b' in c;if(c.e!=null)c.e=byId.get(c.e);if(hadB)c.b=byId.get(c.b);c.bad=new Set(c.bad||[]);if((c.k=='atk'&&!c.e)||(hadB&&!c.b))return null;return c}
@@ -1306,9 +1320,42 @@ function aboutMenu(){const EL=errLog();menu('About',`<p>Realms of Old · version
 let isTitle=0;
 const HELP='<ul><li>Tap a unit to select it; tap it again to grab every unit of that type on screen.</li><li>Then tap ground to move, a tree, gold rock or berry bush to gather, or an enemy to attack.</li><li>Advance through six ages, from Stone to the Renaissance, at your Town Centre to unlock new buildings and stronger units.</li><li>Spearmen beat cavalry, cavalry beats archers, archers beat infantry, swordsmen beat spearmen. Research upgrades at the Blacksmith, Storehouse, Archery Range and Town Centre.</li><li>From the Tool Age, quarry stone for walls, gates and towers. When a raid comes, ring the town bell at the Town Centre: villagers shelter inside and each one adds an arrow.</li><li>On Lakes and River maps, build a Dock on the shore for fishing boats (tap a fish shoal to catch it) and warships. Land soldiers cross rivers at the pale shallow fords.</li><li>Standard victory: destroy every rival Town Centre, build a Wonder (Iron Age) and keep it standing 8 minutes, or carry every relic to your Temples (Bronze Age) with soldiers and hold them 5 minutes. Relics also earn gold.</li><li>Press Box and drag to select several soldiers, then Make group. Tap G1–G4 to recall a group, twice to jump to it. Guard here keeps a squad at its post, and Patrol sends it back and forth between two places.</li><li>Hold a train button to queue five at once. When you are attacked, tap the message to go there.</li><li>Tap a deer with villagers selected to hunt it: they gather the meat. Wolves guard their dens, so take soldiers when you explore.</li><li>With an ally, you share what you both see and your gates open for them. You still lose if your own Town Centre falls.</li><li>Drag to scroll, pinch to zoom, tap the minimap to jump.</li></ul>';
 function intro(){const S=saved(),m=S&&S.meta;setTimeout(()=>isTitle=1);
- menu('Realms of Old','<p>Lead your tribe through six ages, from the Stone Age to the Renaissance — and defeat every rival Town Centre before they burn yours.</p>'+(m?`<p style="color:var(--gold)">Saved game: ${m.camp!=null?'Mission '+(m.camp+1)+': '+CAMP[m.camp].n+' · ':m.daily?'Daily challenge · ':m.tut?'Tutorial · ':''}${AGES[m.age]} · ${fmt(m.time)} played · ${m.ver?AIL[m.diff].n+' · '+m.nOpp+' opponent'+(m.nOpp>1?'s':'')+(m.N?' · '+MSN[MSZ.indexOf(m.N)]+' '+MTN[m.mapT]:''):(m.diff?'Normal':'Relaxed')}</p>`:''),
-  (m?'<button data-m="cont">Continue</button>':'')+'<button data-m="new">New game</button><button data-m="camp">Campaign</button><button data-m="daily">Daily challenge</button><button data-m="tut">Tutorial</button>',
-  cloudHtml()+'<div class=row>'+(m?'<button data-m="exp">Share save</button>':'')+'<button data-m="imp">Load save file</button><button data-m="paste">Paste save code</button><button data-m="rec">Records</button><button data-m="about">About</button></div>'+(m?'<p style="font-size:17px;color:#d8c39a">Starting a new game replaces your saved one. Use Share save to move it to another device.</p>':'')+'<details style="text-align:left;margin-top:12px"><summary style="cursor:pointer;color:var(--gold)">How to play</summary>'+HELP+'</details>')}
+ const B=(k,l,x='',c='')=>`<button class="cmd ${c}" data-m="${k}">${l}${x?'<small>'+x+'</small>':''}</button>`;
+ const info=m&&`${m.camp!=null?'Mission '+(m.camp+1)+': '+CAMP[m.camp].n+' · ':m.daily?'Daily challenge · ':m.tut?'Tutorial · ':''}${AGES[m.age]} · ${fmt(m.time)} played · ${m.ver?AIL[m.diff].n+' · '+m.nOpp+' opponent'+(m.nOpp>1?'s':'')+(m.N?' · '+MSN[MSZ.indexOf(m.N)]+' '+MTN[m.mapT]:''):(m.diff?'Normal':'Relaxed')}`;
+ isTitle=0;$('card').innerHTML='<div id=tfield><h1>Realms of Old</h1><canvas id=tcv aria-hidden=true></canvas></div><div id=tpanel class=bev><div class=tg>'+
+  (m?B('cont','Continue',info,'wide'):'')+B('new','New game')+B('camp','Campaign')+B('daily','Daily challenge')+B('tut','Tutorial')+'</div>'+cloudHtml()+
+  '<div class="tg sm'+(m?' five':' four')+'">'+(m?B('exp','Share save'):'')+B('imp','Load save file')+B('paste','Paste save code')+B('rec','Records')+B('about','About')+'</div>'+
+  (m?'<p>Starting a new game replaces your saved one. Use Share save to move it to another device.</p>':'')+'<details style="text-align:left"><summary style="cursor:pointer;color:var(--gold)">How to play</summary>'+HELP+'</details></div>';
+ $('over').classList.add('title');$('over').hidden=false;$('over').scrollTop=0}
+/* the title picture: castle at sunset and soldiers of every age, painted with the game's own sprites. Units: the picture is at least 560 wide and 480 high, x from the middle, y up from the bottom */
+let tBg=null,tKey='',tLast=0;
+const TCAST=[['inf',0,0,1,-240,82,1],['inf',0,2,2,-172,76,1],['inf',0,3,0,-104,82,1],['inf',0,4,1,-36,76,1],['arc',0,5,2,32,82,1],['cav',0,4,0,125,78,1],['cav',2,5,1,226,84,1],['vil',0,5,0,-222,22,1],['deer',4,0,0,-120,18,1],['inf',2,5,2,62,22,1],['wolf',4,0,0,165,14,-1],['wolf',4,0,1,243,34,-1]].map(([t,o,a,v,x,y,f],i)=>({t,o,a,v,x,y,f,i}));
+function titleDraw(ts){const cv=$('tcv'),w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h||ts-tLast<30&&ts>=tLast)return;tLast=ts;
+ const top=cv.parentNode.querySelector('h1').offsetTop,K=Math.min(w/560,(h-top)/480),U=w/K,B=h/K,H=B-top/K,cx=U/2,q=Math.max(1,Math.min(1.4,1+(H-480)/420)),sp=Math.min(1.35,U/560),font=document.fonts.check('700 60px Cinzel'),key=[w,h,d,top,font].join();
+ // The sprite painters read these from the running game, so lend them the title's own and put the game's back afterwards
+ const keep=[ages,z,dpr,nowT],t=matchMedia('(prefers-reduced-motion:reduce)').matches?1:ts/1000;
+ try{ages=[5,5,5,5,0];dpr=d;nowT=t;const cb=B-150;
+  if(tKey!=key||!tBg){tKey=key;cv.width=w*d|0;cv.height=h*d|0;tBg=mkCv(cv.width,cv.height);titleBg(tBg.getContext('2d'),d*K,U,B,H,cx,q,cb)}
+  const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.drawImage(tBg,0,0);c.setTransform(d*K,0,0,d*K,0,0);
+  const fy=cb-196*q,wv=i=>Math.sin(t*4-i*1.4)*2*i/2;c.fillStyle='#3b2412';c.fillRect(cx-1.5,fy,3,34*q);c.fillStyle=OC[0];c.beginPath();c.moveTo(cx+1.5,fy+1);c.quadraticCurveTo(cx+17,fy+1+wv(1),cx+34*q,fy+4+wv(2));c.lineTo(cx+27*q,fy+10*q+wv(2));c.lineTo(cx+34*q,fy+17*q+wv(2));c.quadraticCurveTo(cx+17,fy+18*q+wv(1),cx+1.5,fy+18*q);c.fill();
+  z=2.6*K;
+  for(const u of[...TCAST].sort((a,b)=>b.y-a.y)){const x=cx+u.x*sp,y=B-u.y,s=u.t=='cav'||u.o==4?2.45:2.6,p=(t/6.5+u.i*.37)%1;
+   // mostly at rest as in the picture; now and then one swings, and the villager digs
+   let st='w',fr=u.i%2?3:1,tk=null;if(u.t=='vil'){st='g';fr=Math.floor(t*3)%4;tk='pick'}else if(u.t=='arc'||u.t=='deer'){st='i';fr=0}else if(p<.12&&u.t!='wolf'||u.t=='wolf'&&p<.3){st='k';fr=Math.min(3,p/(u.t=='wolf'?.3:.12)*4|0)}
+   c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(x,y+2,(u.t=='cav'||u.o==4?12:7)*s,3*s,0,0,7);c.fill();const sprite=uSprite({t:u.t,o:u.o,a:u.a,v:u.v,st,fr,tk,ck:null});c.save();c.translate(x,y);c.scale(u.f*s,s);c.drawImage(sprite.cv,-UW/2,-UOY,UW,UH);c.restore()}
+ }finally{[ages,z,dpr,nowT]=keep}}
+function titleBg(c,s,U,B,H,cx,q,cb){c.scale(s,s);c.imageSmoothingQuality='high';
+ const sky=c.createLinearGradient(0,0,0,B-150);sky.addColorStop(0,'#f3c069');sky.addColorStop(.55,'#e9a04a');sky.addColorStop(1,'#c2703a');c.fillStyle=sky;c.fillRect(0,0,U,B);
+ const sun=cb-172*q;c.fillStyle='rgba(255,226,150,.35)';c.beginPath();c.arc(cx,sun,143*q,0,7);c.fill();c.fillStyle='#ffdf98';c.beginPath();c.arc(cx,sun,107*q,0,7);c.fill();
+ const hill=(col,P)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,B-P[0]);for(let i=1;i<P.length;i+=2)c.quadraticCurveTo(U*P[i][0],B-P[i][1],U*P[i+1][0],B-P[i+1][1]);c.lineTo(U,B);c.lineTo(0,B);c.fill()};
+ hill('#8a6a35',[215,[.17,300],[.5,200],[.83,325],[1,250]]);hill('#4f8431',[190,[.2,222],[.5,180],[.8,232],[1,200]]);
+ const tree=(x,y,s,pine)=>{c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(x,y,15*s,4*s,0,0,7);c.fill();c.fillStyle='#4a2e18';c.fillRect(x-2.5*s,y-12*s,5*s,12*s);if(pine){for(let i=0;i<3;i++){c.fillStyle=['#1d4a24','#245a2b','#2d6b33'][i];c.beginPath();c.moveTo(x-(15-i*3)*s,y-(8+i*10)*s);c.lineTo(x,y-(28+i*9)*s);c.lineTo(x+(15-i*3)*s,y-(8+i*10)*s);c.fill()}}else for(const[a,b,r,k]of[[0,24,16,'#1f4d22'],[-3,27,12,'#2b6a2c'],[-6,31,6,'#3f8538']]){c.fillStyle=k;c.beginPath();c.arc(x+a*s,y-b*s,r*s,0,7);c.fill()}};
+ const hx=105*q+58;for(const m of[-1,1])for(const[x,y,k,p]of[[hx+4,196,1.05,m<0],[hx+38,193,1.1,m>0],[hx+72,188,1.35,m<0],[hx+122,186,1.2,1],[hx+168,184,1.4,0],[hx+222,186,1.3,1],[hx+270,184,1.4,0]])if(x<cx+30)tree(cx+m*x,B-y,k,p);
+ const s0=s,bld=(t,o,w,x,base,k)=>{z=k*s0/dpr;const sp=bSprite({t,o,w,id:1,x:0,y:0,prog:1,hp:1},0,false,0);c.drawImage(sp.cv,x-sp.w*k/2,base-(sp.h-6)*k,sp.w*k,sp.h*k)};
+ bld('house',0,2,cx-hx,B-160,1.15);bld('house',2,2,cx+hx,B-160,1.15);
+ hill('#3f7229',[118,[.25,160],[.5,142],[.8,150],[1,136]]);bld('castle',0,4,cx,cb,1.25*q);
+ const T='REALMS OF OLD',fs=Math.min(U*.108,H*.19,92),y=B-H+fs*1.12;c.font=`700 ${fs}px Cinzel,serif`;c.textAlign='center';c.lineJoin='round';c.strokeStyle=c.fillStyle='#2b1509';c.lineWidth=fs*.145;c.strokeText(T,cx,y);c.fillText(T,cx+fs*.04,y+fs*.06);
+ const g=c.createLinearGradient(0,y-fs*.74,0,y+fs*.03);g.addColorStop(0,'#ffe9a0');g.addColorStop(1,'#e8b53c');c.fillStyle=g;c.fillText(T,cx,y)}
 let setup={d:1,o:1,s:0,m:0,v:0,p:0,c:1,t:0,w:2};
 const CAMP=[
  {n:'First Fires',brief:'Your tribe has settled by the forest. Grow the village and lead it out of the Stone Age. The red tribe nearby is peaceful — for now.',goal:'Reach the Tool Age',d:0,o:1,s:0,m:0,obj:{k:'age',v:1},noAtk:1,relics:0},
@@ -1426,7 +1473,7 @@ function start(d,opp=1,sz=0,mt=0,keepMode){fit();if(!keepMode){mode=null;vmode=s
  z=clampZ(W<500?1.05:Math.min(innerWidth,innerHeight)>=700?1.6:1.3);cam={x:0,y:0};centre(8,N-7.5);over=0;$('over').hidden=true;updVis();lastCmd=null;ui();drawMM();
  for(const r of relics){const k=idx(r.x|0,r.y|0);if(blk[k])relics=relics.filter(q=>q!=r)}relics.forEach((r,i)=>r.id=i);
  save();if(!keepMode)toast('Tap a villager, then tap a tree or berry bush')}
-let lt=0;function loop(ts){const dt=Math.min(.05,(ts-lt)/1000||0);lt=ts;if(!over&&!paused&&ents)for(let i=0;i<speed&&!over;i++)step(dt);draw(ts/1000);requestAnimationFrame(loop)}
+let lt=0;function loop(ts){const dt=Math.min(.05,(ts-lt)/1000||0);lt=ts;if(!over&&!paused&&ents)for(let i=0;i<speed&&!over;i++)step(dt);if($('tcv')&&!$('over').hidden){try{titleDraw(ts)}catch(e){errAdd('title: '+e.message);$('tcv').remove()}}else draw(ts/1000);requestAnimationFrame(loop)}
 intro();fit();requestAnimationFrame(loop);cloudInit();
 try{const SB=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.StatusBar;if(SB){SB.setOverlaysWebView&&SB.setOverlaysWebView({overlay:false});SB.hide()}}catch(e){}
 function onBack(){const CA=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
