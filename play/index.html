@@ -74,10 +74,10 @@ h1{font:700 clamp(32px,8vw,48px)/1.05 Cinzel,serif;color:var(--gold);margin:0 0 
 /* title screen: a painted sunset scene with the name in the sky, and a command panel below it */
 #over.title{display:block;overflow:hidden;background:var(--lo);padding-top:0!important;padding-bottom:var(--app-bottom,max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))!important;padding-left:var(--app-left,max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px)));padding-right:var(--app-right,max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px)))}
 .title #card{display:flex;flex-direction:column;height:100%;max-width:none;padding:0;border:0;background:none;font-size:20px}
-#tfield{--in:var(--app-top,max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)));position:relative;flex:0 1000 52%;min-height:calc(205px + var(--in));overflow:hidden;background:#e9a04a}#tcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tfield{--in:var(--app-top,max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)));position:relative;flex:1 1000 52%;min-height:calc(205px + var(--in));overflow:hidden;background:#e9a04a}#tcv{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* the name is painted on the canvas; the real heading stays for screen readers and marks where the safe area ends */
 #tfield h1{position:absolute;top:var(--in);left:0;right:0;margin:0;color:transparent;text-shadow:none}
-#tpanel{flex:1 1 auto;min-height:0;overflow-y:auto;padding:8px}#tpanel>*{max-width:640px;margin-inline:auto}
+#tpanel{flex:0 1 auto;min-height:0;overflow-y:auto;padding:8px}#tpanel>*{max-width:640px;margin-inline:auto}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tg+.tg,.title .row+.tg{margin-top:12px}.title #card .cmd{font-size:24px;padding:4px 11px;min-height:52px;justify-content:center}.title .cmd small{font-size:17px;margin-top:3px}
 .tg .wide{grid-column:1/-1;border-color:var(--gold) var(--lo) var(--lo) var(--gold)}
 .title .tg.sm{grid-template-columns:repeat(6,1fr)}.title #card .sm .cmd{font-size:18px;padding:3px 8px;min-height:46px;grid-column:span 2}.title #card .sm.five .cmd:nth-child(n+4),.title #card .sm.four .cmd{grid-column:span 3}
@@ -1286,7 +1286,7 @@ function load(){const S=saved();if(!S)return false;fit();
  groups=S.groups.map(g=>g.map(id=>byId.get(id)).filter(Boolean));while(groups.length<4)groups.push([]);
  buildTerr();projs=[];marks=[];fx=[];dec=[];lastFight=-99;sel=[];placing=null;selRes=null;boxMode=0;box=null;lastGrp='';lastCmd=null;lastAlert=-99;amMode=0;$('qBox').classList.remove('on');
  z=S.z||1.1;cam=S.cam||{x:0,y:0};clampCam();paused=0;over=0;$('over').hidden=true;updVis();ui();drawMM();toast('Welcome back — '+AGES[ages[0]]);return true}
-const VER='1.10.0';
+const VER='1.10.1';
 /* ---------- cloud saves (Google sign-in + Firestore, app only) ---------- */
 const CP=()=>window.Capacitor&&window.Capacitor.Plugins||{},FA=()=>CP().FirebaseAuthentication,FF=()=>CP().FirebaseFirestore;
 let cUser=null,cPend=0,cLast=0,cBusy=0,cloudPending=null,cErr='';
@@ -1335,7 +1335,9 @@ function titleDraw(ts){const cv=$('tcv'),w=cv.clientWidth,h=cv.clientHeight,d=Ma
  // The sprite painters read these from the running game, so lend them the title's own and put the game's back afterwards
  const keep=[ages,z,dpr,nowT],t=matchMedia('(prefers-reduced-motion:reduce)').matches?1:ts/1000;
  try{ages=[5,5,5,5,0];dpr=d;nowT=t;const cb=B-150;
-  if(tKey!=key||!tBg){tKey=key;cv.width=w*d|0;cv.height=h*d|0;tBg=mkCv(cv.width,cv.height);titleBg(tBg.getContext('2d'),d*K,U,B,H,cx,q,cb)}
+  if(tKey!=key||!tBg){tKey=key;tBg=mkCv(w*d|0,h*d|0);titleBg(tBg.getContext('2d'),d*K,U,B,H,cx,q,cb)}
+  // The title page is rebuilt (after the cloud check, or coming back from About), which brings a new canvas while the painted background is kept
+  if(cv.width!=tBg.width||cv.height!=tBg.height){cv.width=tBg.width;cv.height=tBg.height}
   const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.drawImage(tBg,0,0);c.setTransform(d*K,0,0,d*K,0,0);
   const fy=cb-196*q,wv=i=>Math.sin(t*4-i*1.4)*2*i/2;c.fillStyle='#3b2412';c.fillRect(cx-1.5,fy,3,34*q);c.fillStyle=OC[0];c.beginPath();c.moveTo(cx+1.5,fy+1);c.quadraticCurveTo(cx+17,fy+1+wv(1),cx+34*q,fy+4+wv(2));c.lineTo(cx+27*q,fy+10*q+wv(2));c.lineTo(cx+34*q,fy+17*q+wv(2));c.quadraticCurveTo(cx+17,fy+18*q+wv(1),cx+1.5,fy+18*q);c.fill();
   z=2.6*K;
